@@ -1,0 +1,81 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  TEACHER
+  STUDENT
+}
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  name      String
+  password  String
+  role      Role
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  sessions  Session[] @relation("OwnerSessions")
+  members   SessionMember[]
+}
+
+model Session {
+  id          String          @id @default(cuid())
+  title       String
+  ownerId     String
+  owner       User            @relation("OwnerSessions", fields: [ownerId], references: [id])
+  isOpen      Boolean         @default(true)
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+
+  members     SessionMember[]
+  documents   CodeDocument[]
+  executions  Execution[]
+}
+
+model SessionMember {
+  id        String  @id @default(cuid())
+  userId    String
+  sessionId String
+  roleInSession RoleInSession @default(VIEWER)
+
+  user      User    @relation(fields: [userId], references: [id])
+  session   Session @relation(fields: [sessionId], references: [id])
+
+  @@unique([userId, sessionId])
+}
+
+enum RoleInSession {
+  VIEWER
+  EDITOR
+}
+
+model CodeDocument {
+  id        String   @id @default(cuid())
+  sessionId String
+  filename  String   @default("main.cpp")
+  language  String   @default("cpp")
+  content   String
+  updatedAt DateTime @updatedAt
+  session   Session  @relation(fields: [sessionId], references: [id])
+}
+
+model Execution {
+  id          String   @id @default(cuid())
+  sessionId   String
+  sourceId    String? // CodeDocument.id (opcional)
+  language    String   @default("cpp")
+  source      String
+  status      String   // queued|running|ok|error|timeout
+  stdout      String?
+  stderr      String?
+  createdAt   DateTime @default(now())
+  finishedAt  DateTime?
+  session     Session  @relation(fields: [sessionId], references: [id])
+}
