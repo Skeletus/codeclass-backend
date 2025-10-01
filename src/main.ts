@@ -15,8 +15,9 @@ async function bootstrap() {
   });
   app.use(json({ limit: '1mb' }));
 
-  const port = cfg.get<number>('PORT') || 3000;
-  await app.listen(port);
+  const port = Number(process.env.PORT || 3000);
+  await app.listen(port, '0.0.0.0');
+
   console.log(`API on http://localhost:${port}`);
 }
 bootstrap();
