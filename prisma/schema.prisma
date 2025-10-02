@@ -21,32 +21,39 @@ model User {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  sessions  Session[] @relation("OwnerSessions")
-  members   SessionMember[]
+  sessions Session[]       @relation("OwnerSessions")
+  members  SessionMember[]
+
+  // 👇 back-relations para Question
+  questionsAuthored Question[] // author
+  answeredQuestions Question[] @relation("UserAnsweredQuestions") // answeredBy
 }
 
 model Session {
-  id          String          @id @default(cuid())
-  title       String
-  ownerId     String
-  owner       User            @relation("OwnerSessions", fields: [ownerId], references: [id])
-  isOpen      Boolean         @default(true)
-  createdAt   DateTime        @default(now())
-  updatedAt   DateTime        @updatedAt
+  id        String   @id @default(cuid())
+  title     String
+  ownerId   String
+  owner     User     @relation("OwnerSessions", fields: [ownerId], references: [id])
+  isOpen    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
-  members     SessionMember[]
-  documents   CodeDocument[]
-  executions  Execution[]
+  members    SessionMember[]
+  documents  CodeDocument[]
+  executions Execution[]
+
+  // 👇 back-relation para Question
+  questions Question[]
 }
 
 model SessionMember {
-  id        String  @id @default(cuid())
-  userId    String
-  sessionId String
+  id            String        @id @default(cuid())
+  userId        String
+  sessionId     String
   roleInSession RoleInSession @default(VIEWER)
 
-  user      User    @relation(fields: [userId], references: [id])
-  session   Session @relation(fields: [sessionId], references: [id])
+  user    User    @relation(fields: [userId], references: [id])
+  session Session @relation(fields: [sessionId], references: [id])
 
   @@unique([userId, sessionId])
 }
@@ -67,15 +74,49 @@ model CodeDocument {
 }
 
 model Execution {
-  id          String   @id @default(cuid())
-  sessionId   String
-  sourceId    String? // CodeDocument.id (opcional)
-  language    String   @default("cpp")
-  source      String
-  status      String   // queued|running|ok|error|timeout
-  stdout      String?
-  stderr      String?
-  createdAt   DateTime @default(now())
-  finishedAt  DateTime?
-  session     Session  @relation(fields: [sessionId], references: [id])
+  id         String    @id @default(cuid())
+  sessionId  String
+  sourceId   String? // CodeDocument.id (opcional)
+  language   String    @default("cpp")
+  source     String
+  status     String // queued|running|ok|error|timeout
+  stdout     String?
+  stderr     String?
+  createdAt  DateTime  @default(now())
+  finishedAt DateTime?
+  session    Session   @relation(fields: [sessionId], references: [id])
+}
+
+enum QuestionStatus {
+  OPEN
+  ANSWERED
+}
+
+model Question {
+  id String @id @default(cuid())
+
+  // relaciones
+  sessionId String
+  session   Session @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  authorId String
+  author   User   @relation(fields: [authorId], references: [id], onDelete: Cascade)
+
+  // contenido
+  title String? @db.VarChar(160)
+  body  String  @db.Text
+
+  // estado / respuesta
+  status     QuestionStatus @default(OPEN)
+  answerText String?        @db.Text
+
+  answeredById String?
+  answeredBy   User?     @relation("UserAnsweredQuestions", fields: [answeredById], references: [id])
+  answeredAt   DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([sessionId, status])
+  @@index([authorId])
 }
